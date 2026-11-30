@@ -2348,3 +2348,13 @@ body.login-locked .app-shell {
 .sidebar-footer a:hover {
     color: #4da3ff;
 }
+
+.cartera-save-row button.btn-primary {
+  background: #245640;
+  border: 1px solid #39795b;
+  color: #fff;
+}
+
+.cartera-save-row button.btn-primary:hover {
+  background: #2d6b4e;
+}
