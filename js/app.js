@@ -5572,9 +5572,22 @@ renderizarListas(
         }
 
         const row = {};
+
         fields.forEach((field, index) => {
           row[field] = cells[index].trim();
         });
+
+        // Normalizar los campos numéricos antes de guardar.
+        const camposNumericos = ["d", "e", "f", "g", "h", "j"];
+
+        camposNumericos.forEach(field => {
+          const valor = row[field];
+
+          if (valor !== "" && /\d/.test(valor)) {
+            row[field] = numero(valor);
+          }
+        });
+
         nuevas.push(row);
       }
 
