@@ -5127,12 +5127,12 @@ document.addEventListener("DOMContentLoaded", () => {
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         });
-        message.textContent = `Solicitud enviada para ${fechaCartera} (${payload.registros.length} registros). La respuesta de Apps Script no es legible desde GitHub Pages; verifica el resumen de H00_TEST antes de volver a intentar, para evitar un envío duplicado.`;
+        message.textContent = `Solicitud enviada para ${fechaCartera} (${payload.registros.length} registros). API ilegible desde GitHub Pages; verifica el resumen de H00 antes de volver a intentar, para evitar un envío duplicado.`;
       } catch (error) {
-        message.textContent = `No se pudo completar el envío desde el navegador: ${error.message || error}. Verifica la conexión antes de reintentar.`;
+        message.textContent = `No se pudo completar el envío desde el navegador: ${error.message || error}. Posible ruptura de conexión.`;
       } finally {
         saveButton.disabled = false;
-        saveButton.textContent = "Guardar composición";
+        saveButton.textContent = "Almacenar";
         saveButton.dataset.sending = "false";
       }
     }
