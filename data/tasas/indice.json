@@ -3,6 +3,11 @@
   "actual": "2026-09",
   "cortes": [
     {
+      "periodo": "2026-11",
+      "nominal": "nominales/2026/2026-11_N.csv",
+      "real": "reales/2026/2026-11_R.csv"
+    },   
+    {
       "periodo": "2026-10",
       "nominal": "nominales/2026/2026-10_N.csv",
       "real": "reales/2026/2026-10_R.csv"
