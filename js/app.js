@@ -4587,6 +4587,10 @@ let posicionesMeta = {
   fechaVigente: null
 };
 let posicionesLoaded = false;
+let posicionesHistoryData = [];
+let posicionesHistoryLoaded = false;
+let posicionesHistoryPage = 1;
+const POSICIONES_HISTORY_PAGE_SIZE = 100;
 
 function posicionesEscape(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -4637,7 +4641,7 @@ function posicionesMovimientoClase(value) {
   return "sin-cambio";
 }
 
-function consultarPosicionesJSONP(action = "latest", filtros = {}) {
+function consultarPosicionesJSONP(action = "latest", filtros = {}, timeoutMs = 20000) {
 
   return new Promise((resolve, reject) => {
 
@@ -4687,7 +4691,7 @@ function consultarPosicionesJSONP(action = "latest", filtros = {}) {
     const temporizador = setTimeout(() => {
       limpiar();
       reject(new Error("La consulta a Apps Script excedió el tiempo de espera."));
-    }, 20000);
+    }, timeoutMs);
 
     script.src = url.toString();
     script.async = true;
@@ -4857,12 +4861,215 @@ function renderPosiciones() {
   }).join("");
 }
 
-function initPosicionesModule() {
-  const refresh = $("posiciones-refresh");
-  if (refresh && !refresh.dataset.initialized) {
-    refresh.dataset.initialized = "true";
-    refresh.addEventListener("click", () => cargarPosiciones(true));
+
+function posicionesFechaISO(value) {
+  if (!value) return "";
+  const text = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+  const match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : "";
+}
+
+function posicionesPoblarFiltrosHistoricos() {
+  const mandatoSelect = $("posiciones-history-mandato");
+  const portafolioSelect = $("posiciones-history-portafolio");
+  if (!mandatoSelect || !portafolioSelect) return;
+
+  const mandatoActual = mandatoSelect.value;
+  const portafolioActual = portafolioSelect.value;
+
+  const mandatos = [...new Set(posicionesHistoryData.map(row => String(row.mandato ?? "").trim()).filter(Boolean))].sort();
+  const portafolios = [...new Set(posicionesHistoryData.map(row => String(row.portafolio ?? "").trim()).filter(value => value && value !== "---"))].sort();
+
+  mandatoSelect.innerHTML = '<option value="">Todos los mandatos</option>' +
+    mandatos.map(value => `<option value="${posicionesEscape(value)}">${posicionesEscape(value)}</option>`).join("");
+
+  portafolioSelect.innerHTML = '<option value="">Todos los portafolios</option>' +
+    portafolios.map(value => `<option value="${posicionesEscape(value)}">${posicionesEscape(value)}</option>`).join("");
+
+  mandatoSelect.value = mandatos.includes(mandatoActual) ? mandatoActual : "";
+  portafolioSelect.value = portafolios.includes(portafolioActual) ? portafolioActual : "";
+}
+
+async function cargarHistoricoPosiciones(forzar = false) {
+  const status = $("posiciones-history-status");
+  const body = $("posiciones-history-table-body");
+  const button = $("posiciones-history-refresh");
+
+  if (posicionesHistoryLoaded && !forzar) {
+    renderHistoricoPosiciones();
+    return;
   }
+
+  if (status) status.textContent = "CONSULTANDO HIS…";
+  if (button) button.disabled = true;
+  if (body) body.innerHTML = '<tr><td colspan="10" class="posiciones-empty">Consultando registros históricos…</td></tr>';
+
+  try {
+    const data = await consultarPosicionesJSONP("history", {}, 60000);
+
+    if (!data || data.estado !== "ok") {
+      throw new Error(data?.mensaje || "La API no pudo entregar el histórico.");
+    }
+
+    posicionesHistoryData = Array.isArray(data.registros) ? data.registros : [];
+    posicionesHistoryLoaded = true;
+    posicionesHistoryPage = 1;
+
+    posicionesPoblarFiltrosHistoricos();
+
+    const fechas = posicionesHistoryData
+      .map(row => posicionesFechaISO(row.fecha_vigente))
+      .filter(Boolean)
+      .sort();
+
+    const meta = $("posiciones-history-meta");
+    if (meta) {
+      meta.textContent = `${posicionesNumero(posicionesHistoryData.length)} registros recibidos · ${
+        fechas.length ? `${posicionesFecha(fechas[0])} — ${posicionesFecha(fechas[fechas.length - 1])}` : "Sin fechas disponibles"
+      }`;
+    }
+
+    renderHistoricoPosiciones();
+    if (status) status.textContent = "HISTÓRICO CONECTADO";
+
+  } catch (error) {
+    console.error("RISKLAB P10: error al consultar histórico", error);
+    if (status) status.textContent = "ERROR DE CONSULTA";
+    if (body) {
+      body.innerHTML = `<tr><td colspan="10" class="posiciones-empty posiciones-error">${posicionesEscape(error.message)}<br><span>Verifica la disponibilidad de la acción history en Apps Script.</span></td></tr>`;
+    }
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function obtenerHistoricoPosicionesFiltrado() {
+  const desde = $("posiciones-history-desde")?.value || "";
+  const hasta = $("posiciones-history-hasta")?.value || "";
+  const mandato = $("posiciones-history-mandato")?.value || "";
+  const portafolio = $("posiciones-history-portafolio")?.value || "";
+  const busqueda = ($("posiciones-history-search")?.value || "").trim().toUpperCase();
+  const movimiento = posicionesNormalizarMovimiento($("posiciones-history-movimiento")?.value || "");
+
+  return posicionesHistoryData.filter(row => {
+    const fecha = posicionesFechaISO(row.fecha_vigente);
+    const coincideDesde = !desde || (fecha && fecha >= desde);
+    const coincideHasta = !hasta || (fecha && fecha <= hasta);
+    const coincideMandato = !mandato || String(row.mandato ?? "") === mandato;
+    const coincidePortafolio = !portafolio || String(row.portafolio ?? "") === portafolio;
+    const coincideInstrumento = !busqueda || String(row.instrumento ?? "").toUpperCase().includes(busqueda);
+    const coincideMovimiento = !movimiento || posicionesNormalizarMovimiento(row.movimiento) === movimiento;
+    return coincideDesde && coincideHasta && coincideMandato && coincidePortafolio && coincideInstrumento && coincideMovimiento;
+  }).sort((a, b) => posicionesFechaISO(b.fecha_vigente).localeCompare(posicionesFechaISO(a.fecha_vigente))
+    || String(a.instrumento ?? "").localeCompare(String(b.instrumento ?? ""), "es"));
+}
+
+function renderHistoricoPosiciones() {
+  const rows = obtenerHistoricoPosicionesFiltrado();
+  const body = $("posiciones-history-table-body");
+  const count = $("posiciones-history-count");
+  const totalPages = Math.max(1, Math.ceil(rows.length / POSICIONES_HISTORY_PAGE_SIZE));
+
+  posicionesHistoryPage = Math.min(Math.max(1, posicionesHistoryPage), totalPages);
+
+  const altas = rows.filter(row => posicionesNormalizarMovimiento(row.movimiento) === "ALTA").length;
+  const bajas = rows.filter(row => posicionesNormalizarMovimiento(row.movimiento) === "BAJA").length;
+  const instrumentos = new Set(rows.map(row => String(row.instrumento ?? "").trim()).filter(Boolean));
+
+  if ($("posiciones-history-kpi-total")) $("posiciones-history-kpi-total").textContent = posicionesNumero(rows.length);
+  if ($("posiciones-history-kpi-instrumentos")) $("posiciones-history-kpi-instrumentos").textContent = posicionesNumero(instrumentos.size);
+  if ($("posiciones-history-kpi-altas")) $("posiciones-history-kpi-altas").textContent = posicionesNumero(altas);
+  if ($("posiciones-history-kpi-bajas")) $("posiciones-history-kpi-bajas").textContent = posicionesNumero(bajas);
+  if (count) count.textContent = `${posicionesNumero(rows.length)} registros`;
+
+  const inicio = (posicionesHistoryPage - 1) * POSICIONES_HISTORY_PAGE_SIZE;
+  const pagina = rows.slice(inicio, inicio + POSICIONES_HISTORY_PAGE_SIZE);
+
+  if (body) {
+    if (!pagina.length) {
+      body.innerHTML = '<tr><td colspan="10" class="posiciones-empty">No hay movimientos que coincidan con los filtros seleccionados.</td></tr>';
+    } else {
+      body.innerHTML = pagina.map(row => {
+        const movimiento = String(row.movimiento ?? "SIN CAMBIO");
+        const clase = posicionesMovimientoClase(movimiento);
+        const variacion = Number(row.variacion);
+        const variacionClass = Number.isFinite(variacion)
+          ? (variacion > 0 ? "posiciones-positive" : variacion < 0 ? "posiciones-negative" : "")
+          : "";
+
+        return `<tr>
+          <td>${posicionesFecha(row.fecha_anterior)}</td>
+          <td>${posicionesFecha(row.fecha_vigente)}</td>
+          <td>${posicionesEscape(row.mandato || "—")}</td>
+          <td>${posicionesEscape(row.portafolio || "—")}</td>
+          <td class="posiciones-instrument">${posicionesEscape(row.instrumento || "—")}</td>
+          <td class="numeric">${posicionesNumero(row.titulos_anteriores)}</td>
+          <td class="numeric">${posicionesNumero(row.titulos_vigentes)}</td>
+          <td class="numeric ${variacionClass}">${posicionesNumero(row.variacion)}</td>
+          <td class="numeric ${variacionClass}">${row.variacion_porcentual === null || row.variacion_porcentual === "" ? "—" : `${posicionesNumero(Number(row.variacion_porcentual) * 100, 2)}%`}</td>
+          <td><span class="posiciones-movement ${clase}">${posicionesEscape(movimiento)}</span></td>
+        </tr>`;
+      }).join("");
+    }
+  }
+
+  const pageInfo = $("posiciones-history-page-info");
+  if (pageInfo) {
+    pageInfo.textContent = rows.length
+      ? `Mostrando ${posicionesNumero(inicio + 1)}–${posicionesNumero(Math.min(inicio + pagina.length, rows.length))} de ${posicionesNumero(rows.length)} · Página ${posicionesHistoryPage} de ${totalPages}`
+      : "Sin registros para mostrar";
+  }
+
+  const prev = $("posiciones-history-prev");
+  const next = $("posiciones-history-next");
+  if (prev) prev.disabled = posicionesHistoryPage <= 1;
+  if (next) next.disabled = posicionesHistoryPage >= totalPages;
+}
+
+function cambiarVistaPosiciones(vista) {
+  const historico = vista === "historico";
+  const panelActual = $("posiciones-panel-actual");
+  const panelHistorico = $("posiciones-panel-historico");
+  const tabActual = $("posiciones-tab-actual");
+  const tabHistorico = $("posiciones-tab-historico");
+
+  if (panelActual) panelActual.hidden = historico;
+  if (panelHistorico) panelHistorico.hidden = !historico;
+  if (tabActual) {
+    tabActual.classList.toggle("active", !historico);
+    tabActual.setAttribute("aria-selected", String(!historico));
+  }
+  if (tabHistorico) {
+    tabHistorico.classList.toggle("active", historico);
+    tabHistorico.setAttribute("aria-selected", String(historico));
+  }
+
+  if (historico) cargarHistoricoPosiciones();
+}
+
+function initPosicionesModule() {
+  const bindClick = (id, callback) => {
+    const element = $(id);
+    if (element && !element.dataset.initialized) {
+      element.dataset.initialized = "true";
+      element.addEventListener("click", callback);
+    }
+  };
+
+  bindClick("posiciones-refresh", () => cargarPosiciones(true));
+  bindClick("posiciones-history-refresh", () => cargarHistoricoPosiciones(true));
+  bindClick("posiciones-tab-actual", () => cambiarVistaPosiciones("actual"));
+  bindClick("posiciones-tab-historico", () => cambiarVistaPosiciones("historico"));
+
+  bindClick("posiciones-history-prev", () => {
+    posicionesHistoryPage = Math.max(1, posicionesHistoryPage - 1);
+    renderHistoricoPosiciones();
+  });
+  bindClick("posiciones-history-next", () => {
+    posicionesHistoryPage += 1;
+    renderHistoricoPosiciones();
+  });
 
   ["posiciones-mandato", "posiciones-portafolio", "posiciones-movimiento"].forEach(id => {
     const element = $(id);
@@ -4876,6 +5083,32 @@ function initPosicionesModule() {
   if (search && !search.dataset.initialized) {
     search.dataset.initialized = "true";
     search.addEventListener("input", renderPosiciones);
+  }
+
+  [
+    "posiciones-history-desde",
+    "posiciones-history-hasta",
+    "posiciones-history-mandato",
+    "posiciones-history-portafolio",
+    "posiciones-history-movimiento"
+  ].forEach(id => {
+    const element = $(id);
+    if (element && !element.dataset.initialized) {
+      element.dataset.initialized = "true";
+      element.addEventListener("change", () => {
+        posicionesHistoryPage = 1;
+        renderHistoricoPosiciones();
+      });
+    }
+  });
+
+  const historySearch = $("posiciones-history-search");
+  if (historySearch && !historySearch.dataset.initialized) {
+    historySearch.dataset.initialized = "true";
+    historySearch.addEventListener("input", () => {
+      posicionesHistoryPage = 1;
+      renderHistoricoPosiciones();
+    });
   }
 }
 
@@ -5282,6 +5515,30 @@ async function loadLatest() {
     const username = detalle.username || "Usuario";
     const role = detalle.role || "Perfil de acceso";
 
+    // Módulo 07: solo alugoga puede habilitar el guardado desde la interfaz.
+    const puedeGuardarComposicion =
+      String(username).trim().toLowerCase() === "alugoga";
+    window.RISKLAB_CAN_SAVE_COMPOSITION = puedeGuardarComposicion;
+
+    const botonGuardarCartera = document.getElementById("cartera-save");
+    if (botonGuardarCartera) {
+      botonGuardarCartera.disabled = !puedeGuardarComposicion;
+      botonGuardarCartera.setAttribute(
+        "aria-disabled",
+        String(!puedeGuardarComposicion)
+      );
+      botonGuardarCartera.classList.toggle(
+        "cartera-save-locked",
+        !puedeGuardarComposicion
+      );
+      botonGuardarCartera.textContent = puedeGuardarComposicion
+        ? "Guardar composición"
+        : "🔒 Guardar composición";
+      botonGuardarCartera.title = puedeGuardarComposicion
+        ? "Guardar composición"
+        : "Solo alugoga puede guardar composiciones";
+    }
+
     const permisos = {
       laboratorio: detalle.permissions?.laboratorio === true,
       captura: detalle.permissions?.captura === true
@@ -5384,34 +5641,6 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
 
     let registros = [];
-    // Permiso de interfaz: solo el usuario autenticado "alugoga".
-    // La API también debe validar la identidad en el servidor.
-    let puedeGuardarComposicion = false;
-
-    window.addEventListener("risklab:authenticated", (event) => {
-      puedeGuardarComposicion =
-        String(event.detail?.username || "").trim().toLowerCase() === "alugoga";
-
-      if (saveButton) {
-        saveButton.disabled = !puedeGuardarComposicion;
-        saveButton.classList.toggle("cartera-save-locked", !puedeGuardarComposicion);
-        saveButton.setAttribute("aria-disabled", String(!puedeGuardarComposicion));
-        saveButton.title = puedeGuardarComposicion
-          ? "Guardar composición"
-          : "Guardado restringido";
-
-        if (saveButton.dataset.sending !== "true") {
-          saveButton.textContent = puedeGuardarComposicion
-            ? "Guardar composición"
-            : "Guardar composición";
-        }
-      }
-
-      if (!puedeGuardarComposicion && message) {
-        message.textContent =
-          "Guardado restringido";
-      }
-    });
 
     // Endpoint exclusivo de H00_TEST durante esta etapa de integración.
     const H00_TEST_URL = "https://script.google.com/macros/s/AKfycby4DlRg3ztDUpA6eIlZC7--xAJlvu2Tta_MGFbC35Pb87Ko0FHAAVPDjk_ohIg_rv5l/exec";
@@ -5426,11 +5655,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function guardarComposicion() {
       if (!saveButton || !dateInput) return;
-      // Defensa adicional en la interfaz: no ejecutar el flujo de guardado
-      // aunque se intente activar el botón desde la consola del navegador.
-      if (!puedeGuardarComposicion) {
+      if (window.RISKLAB_CAN_SAVE_COMPOSITION !== true) {
         message.textContent =
           "Acceso denegado: únicamente alugoga puede guardar composiciones.";
+        saveButton.disabled = true;
         return;
       }
       if (!registros.length) {
@@ -5480,8 +5708,17 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (error) {
         message.textContent = `No se pudo completar el envío desde el navegador: ${error.message || error}. Posible ruptura de conexión.`;
       } finally {
-        saveButton.disabled = false;
-        saveButton.textContent = "Almacenar";
+        const autorizado =
+          window.RISKLAB_CAN_SAVE_COMPOSITION === true;
+        saveButton.disabled = !autorizado;
+        saveButton.setAttribute("aria-disabled", String(!autorizado));
+        saveButton.classList.toggle("cartera-save-locked", !autorizado);
+        saveButton.textContent = autorizado
+          ? "Guardar composición"
+          : "🔒 Guardar composición";
+        saveButton.title = autorizado
+          ? "Guardar composición"
+          : "Solo alugoga puede guardar composiciones";
         saveButton.dataset.sending = "false";
       }
     }
