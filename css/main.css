@@ -2591,3 +2591,22 @@ body.login-locked .app-shell {
     font-size:11px;
   }
 }
+
+
+/* RiskLab · Módulo 07 · botón de guardado restringido */
+#cartera-save.cartera-save-locked,
+#cartera-save:disabled {
+  background: #d1d5db;
+  color: #6b7280;
+  border: 1px solid #c4c9d1;
+  cursor: not-allowed;
+  opacity: 1;
+  box-shadow: none;
+  filter: grayscale(1);
+}
+#cartera-save.cartera-save-locked:hover,
+#cartera-save:disabled:hover {
+  background: #d1d5db;
+  color: #6b7280;
+  transform: none;
+}
