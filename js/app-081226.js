@@ -5044,6 +5044,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const $ = (id) => document.getElementById(id);
     const input = $("cartera-input");
     const processButton = $("cartera-process");
+    const saveButton = $("cartera-save");
+    const dateInput = $("cartera-fecha");
 
     if (!input || !processButton || input.dataset.initialized === "true") return;
     input.dataset.initialized = "true";
@@ -5069,6 +5071,73 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let registros = [];
 
+    // Endpoint exclusivo de H00_TEST durante esta etapa de integración.
+    const H00_TEST_URL = "https://script.google.com/macros/s/AKfycby4DlRg3ztDUpA6eIlZC7--xAJlvu2Tta_MGFbC35Pb87Ko0FHAAVPDjk_ohIg_rv5l/exec";
+
+    function fechaLocalISO() {
+      const ahora = new Date();
+      const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 10);
+    }
+
+    if (dateInput && !dateInput.value) dateInput.value = fechaLocalISO();
+
+    async function guardarComposicion() {
+      if (!saveButton || !dateInput) return;
+      if (!registros.length) {
+        message.textContent = "Primero procesa una composición válida antes de guardarla.";
+        return;
+      }
+
+      const fechaCartera = dateInput.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaCartera)) {
+        message.textContent = "Selecciona una fecha de cartera válida.";
+        dateInput.focus();
+        return;
+      }
+      if (registros.length > 5000) {
+        message.textContent = "La composición supera el límite de 5,000 registros permitido por H00_TEST.";
+        return;
+      }
+      if (saveButton.dataset.sending === "true") return;
+
+      const payload = {
+        accion: "guardar",
+        fecha_cartera: fechaCartera,
+        registros: registros.map(row => ({
+          a: row.a ?? "", b: row.b ?? "", c: row.c ?? "",
+          d: row.d ?? "", e: row.e ?? "", f: row.f ?? "",
+          g: row.g ?? "", h: row.h ?? "", i: row.i ?? "",
+          j: row.j ?? "", k: row.k ?? "", l: row.l ?? "",
+          m: row.m ?? ""
+        }))
+      };
+
+      saveButton.dataset.sending = "true";
+      saveButton.disabled = true;
+      saveButton.textContent = "Enviando…";
+      message.textContent = `Enviando ${registros.length} registros completos a H00_TEST para ${fechaCartera}…`;
+
+      try {
+        // no-cors evita el preflight; el navegador no permite leer la respuesta.
+        // Por ello, el envío NO se presenta como guardado confirmado.
+        await fetch(H00_TEST_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        message.textContent = `Solicitud enviada para ${fechaCartera} (${payload.registros.length} registros). API ilegible desde GitHub Pages; verifica el resumen de H00 antes de volver a intentar, para evitar un envío duplicado.`;
+      } catch (error) {
+        message.textContent = `No se pudo completar el envío desde el navegador: ${error.message || error}. Posible ruptura de conexión.`;
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = "Almacenar";
+        saveButton.dataset.sending = "false";
+      }
+    }
+
+    saveButton?.addEventListener("click", guardarComposicion);
 
     function filasParaListasYDescargas() {
   const filtros = [
@@ -5503,9 +5572,22 @@ renderizarListas(
         }
 
         const row = {};
+
         fields.forEach((field, index) => {
           row[field] = cells[index].trim();
         });
+
+        // Normalizar los campos numéricos antes de guardar.
+        const camposNumericos = ["d", "e", "f", "g", "h", "j"];
+
+        camposNumericos.forEach(field => {
+          const valor = row[field];
+
+          if (valor !== "" && /\d/.test(valor)) {
+            row[field] = numero(valor);
+          }
+        });
+
         nuevas.push(row);
       }
 
@@ -5570,5 +5652,3 @@ renderizarListas(
     iniciarCapturaCartera();
   }
 })();
-
-
