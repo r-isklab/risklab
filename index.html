@@ -80,7 +80,7 @@
         <button class="nav-item" data-view="cartera" data-permission="captura"><span>07</span> Composición cartera</button>
         <button class="nav-item" data-view="portafolios" data-permission="captura"><span>08</span> Precios default</button>
         <button class="nav-item" data-view="portafolios" data-permission="captura"><span>09</span> Rendimientos</button>
-        <button class="nav-item" data-view="portafolios" data-permission="captura"><span>10</span> Posiciones</button>
+        <button class="nav-item" data-view="posiciones" data-permission="captura"><span>10</span> Posiciones</button>
 
         <div class="nav-group-title" data-permission="captura">Indicadores de riesgo</div>
         <button class="nav-item" data-view="riesgo" data-permission="captura"><span>11</span> Mercado</button>
@@ -866,6 +866,134 @@
     </div>
 
   </section>
+
+
+</div>
+
+<!-- =====================================================
+     10 · POSICIONES Y MOVIMIENTOS
+     ===================================================== -->
+
+<div id="view-posiciones" class="view" hidden>
+
+  <div class="section-head">
+    <div>
+      <div class="section-kicker">INVERSIONES · POSICIONES</div>
+      <h2>Movimientos de instrumentos</h2>
+      <p>Seguimiento de altas, bajas y variaciones de títulos por mandato y portafolio.</p>
+    </div>
+    <div class="source-badge">Fuente: API de movimientos · Google Sheets</div>
+  </div>
+
+  <section class="panel posiciones-toolbar">
+    <div class="posiciones-cut">
+      <div>
+        <span class="posiciones-label">FECHA ANTERIOR</span>
+        <strong id="posiciones-fecha-anterior">—</strong>
+      </div>
+      <div class="posiciones-cut-arrow" aria-hidden="true">→</div>
+      <div>
+        <span class="posiciones-label">FECHA VIGENTE</span>
+        <strong id="posiciones-fecha-vigente">—</strong>
+      </div>
+    </div>
+    <div class="posiciones-toolbar-actions">
+      <span id="posiciones-status" class="posiciones-status">Sin consultar</span>
+      <button type="button" id="posiciones-refresh" class="btn-primary">Actualizar datos</button>
+    </div>
+  </section>
+
+  <div class="posiciones-kpi-grid">
+    <article class="kpi-card">
+      <span>Instrumentos reportados</span>
+      <strong id="posiciones-kpi-total">—</strong>
+      <small>Registros del corte</small>
+    </article>
+    <article class="kpi-card">
+      <span>Altas</span>
+      <strong id="posiciones-kpi-altas">—</strong>
+      <small>Nuevas posiciones</small>
+    </article>
+    <article class="kpi-card">
+      <span>Bajas</span>
+      <strong id="posiciones-kpi-bajas">—</strong>
+      <small>Posiciones retiradas</small>
+    </article>
+    <article class="kpi-card">
+      <span>Variaciones</span>
+      <strong id="posiciones-kpi-variaciones">—</strong>
+      <small>Incrementos y disminuciones</small>
+    </article>
+  </div>
+
+  <section class="panel posiciones-filters">
+    <div class="posiciones-filter-heading">
+      <div>
+        <span class="panel-index">P10</span>
+        <h3>Consulta de posiciones</h3>
+      </div>
+      <span id="posiciones-count" class="unit-label">0 registros</span>
+    </div>
+    <div class="posiciones-filter-grid">
+      <label for="posiciones-mandato">Mandato
+        <select id="posiciones-mandato">
+          <option value="">Todos los mandatos</option>
+        </select>
+      </label>
+      <label for="posiciones-portafolio">Portafolio
+        <select id="posiciones-portafolio">
+          <option value="">Todos los portafolios</option>
+        </select>
+      </label>
+      <label for="posiciones-search">Instrumento
+        <input id="posiciones-search" type="search" placeholder="Buscar instrumento…">
+      </label>
+      <label for="posiciones-movimiento">Movimiento
+        <select id="posiciones-movimiento">
+          <option value="">Todos los movimientos</option>
+          <option value="ALTA">Alta</option>
+          <option value="BAJA">Baja</option>
+          <option value="INCREMENTO">Incremento</option>
+          <option value="DISMINUCIÓN">Disminución</option>
+          <option value="SIN CAMBIO">Sin cambio</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="panel posiciones-table-panel">
+    <div class="posiciones-table-heading">
+      <div>
+        <h3>Detalle de posiciones</h3>
+        <p>Los títulos y variaciones corresponden a la comparación entre las fechas indicadas.</p>
+      </div>
+      <span class="unit-label">TÍTULOS · UNIDADES</span>
+    </div>
+    <div class="posiciones-table-wrap">
+      <table class="posiciones-table">
+        <thead>
+          <tr>
+            <th>Mandato</th>
+            <th>Portafolio</th>
+            <th>Instrumento</th>
+            <th class="numeric">Títulos anteriores</th>
+            <th class="numeric">Títulos vigentes</th>
+            <th class="numeric">Variación</th>
+            <th class="numeric">Variación %</th>
+            <th>Movimiento</th>
+          </tr>
+        </thead>
+        <tbody id="posiciones-table-body">
+          <tr><td colspan="8" class="posiciones-empty">Selecciona Posiciones para consultar la información.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="posiciones-footnote">
+    La clasificación de portafolio corresponde al último día del vector de fechas importado.
+    Los resultados reflejan la información procesada por la hoja API.
+  </p>
 
 </div>
 
