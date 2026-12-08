@@ -5398,18 +5398,18 @@ document.addEventListener("DOMContentLoaded", () => {
         saveButton.setAttribute("aria-disabled", String(!puedeGuardarComposicion));
         saveButton.title = puedeGuardarComposicion
           ? "Guardar composición"
-          : "Solo alugoga puede guardar composiciones";
+          : "Guardado restringido";
 
         if (saveButton.dataset.sending !== "true") {
           saveButton.textContent = puedeGuardarComposicion
             ? "Guardar composición"
-            : "🔒 Guardar composición";
+            : "Guardar composición";
         }
       }
 
       if (!puedeGuardarComposicion && message) {
         message.textContent =
-          "Guardado restringido: únicamente el usuario alugoga puede guardar composiciones.";
+          "Guardado restringido";
       }
     });
 
