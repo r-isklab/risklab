@@ -4637,6 +4637,67 @@ function posicionesMovimientoClase(value) {
   return "sin-cambio";
 }
 
+function consultarPosicionesJSONP(action = "latest", filtros = {}) {
+
+  return new Promise((resolve, reject) => {
+
+    const callbackName =
+      "risklabPosiciones_" +
+      Date.now() +
+      "_" +
+      Math.floor(Math.random() * 100000);
+
+    const url = new URL(POSICIONES_API_URL);
+
+    url.searchParams.set("action", action);
+    url.searchParams.set("callback", callbackName);
+
+    Object.entries(filtros).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        url.searchParams.set(key, value);
+      }
+    });
+
+    const script = document.createElement("script");
+    let terminado = false;
+
+    const limpiar = () => {
+      if (terminado) return;
+      terminado = true;
+
+      delete window[callbackName];
+
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
+
+      clearTimeout(temporizador);
+    };
+
+    window[callbackName] = (data) => {
+      limpiar();
+      resolve(data);
+    };
+
+    script.onerror = () => {
+      limpiar();
+      reject(new Error("No fue posible cargar la respuesta de Apps Script."));
+    };
+
+    const temporizador = setTimeout(() => {
+      limpiar();
+      reject(new Error("La consulta a Apps Script excedió el tiempo de espera."));
+    }, 20000);
+
+    script.src = url.toString();
+    script.async = true;
+
+    document.head.appendChild(script);
+
+  });
+
+}
+
 async function cargarPosiciones(forzar = false) {
   const status = $("posiciones-status");
   const body = $("posiciones-table-body");
@@ -4649,47 +4710,63 @@ async function cargarPosiciones(forzar = false) {
 
   if (status) status.textContent = "Consultando API…";
   if (button) button.disabled = true;
+
   if (body) {
-    body.innerHTML = '<tr><td colspan="8" class="posiciones-empty">Consultando información del último corte…</td></tr>';
+    body.innerHTML = `
+      <tr>
+        <td colspan="8" class="posiciones-empty">
+          Consultando información del último corte…
+        </td>
+      </tr>`;
   }
 
   try {
-    const url = new URL(POSICIONES_API_URL);
-    url.searchParams.set("action", "latest");
-    const response = await fetch(url.toString(), {
-      method: "GET",
-      cache: "no-store"
-    });
 
-    if (!response.ok) {
-      throw new Error(`La API respondió HTTP ${response.status}.`);
+    const data = await consultarPosicionesJSONP("latest");
+
+    if (!data || data.estado !== "ok") {
+      throw new Error(
+        data?.mensaje || "La API no pudo entregar los movimientos."
+      );
     }
 
-    const data = await response.json();
+    posicionesData = Array.isArray(data.registros)
+      ? data.registros
+      : [];
 
-    if (data.estado !== "ok") {
-      throw new Error(data.mensaje || "La API no pudo entregar los movimientos.");
-    }
-
-    posicionesData = Array.isArray(data.registros) ? data.registros : [];
     posicionesMeta = {
       fechaAnterior: data.fecha_anterior || null,
       fechaVigente: data.fecha_vigente || null
     };
+
     posicionesLoaded = true;
 
     poblarFiltrosPosiciones();
     renderPosiciones();
 
     if (status) status.textContent = "API CONECTADA";
+
   } catch (error) {
+
     console.error("RISKLAB P10: error al consultar posiciones", error);
+
     if (status) status.textContent = "ERROR DE CONEXIÓN";
+
     if (body) {
-      body.innerHTML = `<tr><td colspan="8" class="posiciones-empty posiciones-error">${posicionesEscape(error.message)}<br><span>Revisa la conexión del navegador con el endpoint de Apps Script (CORS).</span></td></tr>`;
+      body.innerHTML = `
+        <tr>
+          <td colspan="8" class="posiciones-empty posiciones-error">
+            ${posicionesEscape(error.message)}
+            <br>
+            <span>Verifica que el despliegue de Apps Script esté actualizado y disponible.</span>
+          </td>
+        </tr>`;
     }
+
   } finally {
+
     if (button) button.disabled = false;
+
   }
 }
 
