@@ -5533,10 +5533,10 @@ async function loadLatest() {
       );
       botonGuardarCartera.textContent = puedeGuardarComposicion
         ? "Guardar composición"
-        : "🔒 Guardar composición";
+        : "Guardar composición";
       botonGuardarCartera.title = puedeGuardarComposicion
         ? "Guardar composición"
-        : "Solo alugoga puede guardar composiciones";
+        : "Guardado inhabilitado";
     }
 
     const permisos = {
