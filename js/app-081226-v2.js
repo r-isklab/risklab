@@ -1,4 +1,5 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbyWUQawZZ5XkBCw_PDr0hZsuXBDVl5bm8YZRkRwv2qbDXxoiXuhBMuTI3_8XEJqIuBL/exec";
+const POSICIONES_API_URL = "https://script.google.com/macros/s/AKfycbyaPJElPWdZXYeigUAaeLtjRDQudTeZ0Sct7h2k_XTIHQsMpmGVwwK6KdKN1hcMKn-gEQ/exec";
 const HISTORY_DAYS = 251;
 const POLICY_LIMIT_PCT = 1.2;
 
@@ -4574,6 +4575,310 @@ function initVintagesModule() {
 
 
 
+
+// ============================================================
+// MÓDULO 10 · POSICIONES
+// Fuente independiente: Apps Script de movimientos
+// ============================================================
+
+let posicionesData = [];
+let posicionesMeta = {
+  fechaAnterior: null,
+  fechaVigente: null
+};
+let posicionesLoaded = false;
+
+function posicionesEscape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function posicionesNumero(value, decimals = 0) {
+  if (value === null || value === undefined || value === "") return "—";
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+  return number.toLocaleString("es-MX", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+}
+
+function posicionesFecha(value) {
+  if (!value) return "—";
+  const parts = String(value).split("-");
+  if (parts.length !== 3) return value;
+  const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return date.toLocaleDateString("es-MX", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  }).replace(".", "").toUpperCase();
+}
+
+function posicionesNormalizarMovimiento(value) {
+  return String(value ?? "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function posicionesMovimientoClase(value) {
+  const movimiento = posicionesNormalizarMovimiento(value);
+  if (movimiento === "ALTA") return "alta";
+  if (movimiento === "BAJA") return "baja";
+  if (movimiento === "INCREMENTO") return "incremento";
+  if (movimiento === "DISMINUCION") return "disminucion";
+  return "sin-cambio";
+}
+
+function consultarPosicionesJSONP(action = "latest", filtros = {}) {
+
+  return new Promise((resolve, reject) => {
+
+    const callbackName =
+      "risklabPosiciones_" +
+      Date.now() +
+      "_" +
+      Math.floor(Math.random() * 100000);
+
+    const url = new URL(POSICIONES_API_URL);
+
+    url.searchParams.set("action", action);
+    url.searchParams.set("callback", callbackName);
+
+    Object.entries(filtros).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        url.searchParams.set(key, value);
+      }
+    });
+
+    const script = document.createElement("script");
+    let terminado = false;
+
+    const limpiar = () => {
+      if (terminado) return;
+      terminado = true;
+
+      delete window[callbackName];
+
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
+
+      clearTimeout(temporizador);
+    };
+
+    window[callbackName] = (data) => {
+      limpiar();
+      resolve(data);
+    };
+
+    script.onerror = () => {
+      limpiar();
+      reject(new Error("No fue posible cargar la respuesta de Apps Script."));
+    };
+
+    const temporizador = setTimeout(() => {
+      limpiar();
+      reject(new Error("La consulta a Apps Script excedió el tiempo de espera."));
+    }, 20000);
+
+    script.src = url.toString();
+    script.async = true;
+
+    document.head.appendChild(script);
+
+  });
+
+}
+
+async function cargarPosiciones(forzar = false) {
+  const status = $("posiciones-status");
+  const body = $("posiciones-table-body");
+  const button = $("posiciones-refresh");
+
+  if (posicionesLoaded && !forzar) {
+    renderPosiciones();
+    return;
+  }
+
+  if (status) status.textContent = "Consultando API…";
+  if (button) button.disabled = true;
+
+  if (body) {
+    body.innerHTML = `
+      <tr>
+        <td colspan="8" class="posiciones-empty">
+          Consultando información del último corte…
+        </td>
+      </tr>`;
+  }
+
+  try {
+
+    const data = await consultarPosicionesJSONP("latest");
+
+    if (!data || data.estado !== "ok") {
+      throw new Error(
+        data?.mensaje || "La API no pudo entregar los movimientos."
+      );
+    }
+
+    posicionesData = Array.isArray(data.registros)
+      ? data.registros
+      : [];
+
+    posicionesMeta = {
+      fechaAnterior: data.fecha_anterior || null,
+      fechaVigente: data.fecha_vigente || null
+    };
+
+    posicionesLoaded = true;
+
+    poblarFiltrosPosiciones();
+    renderPosiciones();
+
+    if (status) status.textContent = "API CONECTADA";
+
+  } catch (error) {
+
+    console.error("RISKLAB P10: error al consultar posiciones", error);
+
+    if (status) status.textContent = "ERROR DE CONEXIÓN";
+
+    if (body) {
+      body.innerHTML = `
+        <tr>
+          <td colspan="8" class="posiciones-empty posiciones-error">
+            ${posicionesEscape(error.message)}
+            <br>
+            <span>Verifica que el despliegue de Apps Script esté actualizado y disponible.</span>
+          </td>
+        </tr>`;
+    }
+
+  } finally {
+
+    if (button) button.disabled = false;
+
+  }
+}
+
+function poblarFiltrosPosiciones() {
+  const mandatoSelect = $("posiciones-mandato");
+  const portafolioSelect = $("posiciones-portafolio");
+  if (!mandatoSelect || !portafolioSelect) return;
+
+  const mandatoActual = mandatoSelect.value;
+  const portafolioActual = portafolioSelect.value;
+
+  const mandatos = [...new Set(posicionesData.map(row => String(row.mandato ?? "").trim()).filter(Boolean))].sort();
+  const portafolios = [...new Set(posicionesData.map(row => String(row.portafolio ?? "").trim()).filter(value => value && value !== "---"))].sort();
+
+  mandatoSelect.innerHTML = '<option value="">Todos los mandatos</option>' +
+    mandatos.map(value => `<option value="${posicionesEscape(value)}">${posicionesEscape(value)}</option>`).join("");
+
+  portafolioSelect.innerHTML = '<option value="">Todos los portafolios</option>' +
+    portafolios.map(value => `<option value="${posicionesEscape(value)}">${posicionesEscape(value)}</option>`).join("");
+
+  mandatoSelect.value = mandatos.includes(mandatoActual) ? mandatoActual : "";
+  portafolioSelect.value = portafolios.includes(portafolioActual) ? portafolioActual : "";
+}
+
+function obtenerPosicionesFiltradas() {
+  const mandato = $("posiciones-mandato")?.value || "";
+  const portafolio = $("posiciones-portafolio")?.value || "";
+  const busqueda = ($("posiciones-search")?.value || "").trim().toUpperCase();
+  const movimiento = posicionesNormalizarMovimiento($("posiciones-movimiento")?.value || "");
+
+  return posicionesData.filter(row => {
+    const coincideMandato = !mandato || String(row.mandato ?? "") === mandato;
+    const coincidePortafolio = !portafolio || String(row.portafolio ?? "") === portafolio;
+    const coincideInstrumento = !busqueda || String(row.instrumento ?? "").toUpperCase().includes(busqueda);
+    const coincideMovimiento = !movimiento || posicionesNormalizarMovimiento(row.movimiento) === movimiento;
+    return coincideMandato && coincidePortafolio && coincideInstrumento && coincideMovimiento;
+  });
+}
+
+function renderPosiciones() {
+  const fechaAnterior = $("posiciones-fecha-anterior");
+  const fechaVigente = $("posiciones-fecha-vigente");
+  if (fechaAnterior) fechaAnterior.textContent = posicionesFecha(posicionesMeta.fechaAnterior);
+  if (fechaVigente) fechaVigente.textContent = posicionesFecha(posicionesMeta.fechaVigente);
+
+  const rows = obtenerPosicionesFiltradas();
+  const body = $("posiciones-table-body");
+  const count = $("posiciones-count");
+
+  if (count) count.textContent = `${rows.length.toLocaleString("es-MX")} registros`;
+
+  const altas = rows.filter(row => posicionesNormalizarMovimiento(row.movimiento) === "ALTA").length;
+  const bajas = rows.filter(row => posicionesNormalizarMovimiento(row.movimiento) === "BAJA").length;
+  const variaciones = rows.filter(row => ["INCREMENTO", "DISMINUCION"].includes(posicionesNormalizarMovimiento(row.movimiento))).length;
+
+  if ($("posiciones-kpi-total")) $("posiciones-kpi-total").textContent = posicionesNumero(rows.length);
+  if ($("posiciones-kpi-altas")) $("posiciones-kpi-altas").textContent = posicionesNumero(altas);
+  if ($("posiciones-kpi-bajas")) $("posiciones-kpi-bajas").textContent = posicionesNumero(bajas);
+  if ($("posiciones-kpi-variaciones")) $("posiciones-kpi-variaciones").textContent = posicionesNumero(variaciones);
+
+  if (!body) return;
+
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="8" class="posiciones-empty">No hay registros que coincidan con los filtros seleccionados.</td></tr>';
+    return;
+  }
+
+  body.innerHTML = rows.map(row => {
+    const movimiento = String(row.movimiento ?? "SIN CAMBIO");
+    const clase = posicionesMovimientoClase(movimiento);
+    const variacion = Number(row.variacion);
+    const variacionClass = Number.isFinite(variacion)
+      ? (variacion > 0 ? "posiciones-positive" : variacion < 0 ? "posiciones-negative" : "")
+      : "";
+
+    return `
+      <tr>
+        <td>${posicionesEscape(row.mandato || "—")}</td>
+        <td>${posicionesEscape(row.portafolio || "—")}</td>
+        <td class="posiciones-instrument">${posicionesEscape(row.instrumento || "—")}</td>
+        <td class="numeric">${posicionesNumero(row.titulos_anteriores)}</td>
+        <td class="numeric">${posicionesNumero(row.titulos_vigentes)}</td>
+        <td class="numeric ${variacionClass}">${posicionesNumero(row.variacion)}</td>
+        <td class="numeric ${variacionClass}">${row.variacion_porcentual === null || row.variacion_porcentual === "" ? "—" : `${posicionesNumero(Number(row.variacion_porcentual) * 100, 2)}%`}</td>
+        <td><span class="posiciones-movement ${clase}">${posicionesEscape(movimiento)}</span></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function initPosicionesModule() {
+  const refresh = $("posiciones-refresh");
+  if (refresh && !refresh.dataset.initialized) {
+    refresh.dataset.initialized = "true";
+    refresh.addEventListener("click", () => cargarPosiciones(true));
+  }
+
+  ["posiciones-mandato", "posiciones-portafolio", "posiciones-movimiento"].forEach(id => {
+    const element = $(id);
+    if (element && !element.dataset.initialized) {
+      element.dataset.initialized = "true";
+      element.addEventListener("change", renderPosiciones);
+    }
+  });
+
+  const search = $("posiciones-search");
+  if (search && !search.dataset.initialized) {
+    search.dataset.initialized = "true";
+    search.addEventListener("input", renderPosiciones);
+  }
+}
+
 function initNavigation() {
 
   
@@ -4674,6 +4979,15 @@ function initNavigation() {
 
       if (item.dataset.view === "historico") {
         initHistoricalDates();
+      }
+
+      // ------------------------------
+      // 4B. Módulo 10 · Posiciones
+      // ------------------------------
+
+      if (item.dataset.view === "posiciones") {
+        initPosicionesModule();
+        requestAnimationFrame(() => cargarPosiciones());
       }
 
 
