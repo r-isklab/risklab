@@ -5384,6 +5384,34 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
 
     let registros = [];
+    // Permiso de interfaz: solo el usuario autenticado "alugoga".
+    // La API también debe validar la identidad en el servidor.
+    let puedeGuardarComposicion = false;
+
+    window.addEventListener("risklab:authenticated", (event) => {
+      puedeGuardarComposicion =
+        String(event.detail?.username || "").trim().toLowerCase() === "alugoga";
+
+      if (saveButton) {
+        saveButton.disabled = !puedeGuardarComposicion;
+        saveButton.classList.toggle("cartera-save-locked", !puedeGuardarComposicion);
+        saveButton.setAttribute("aria-disabled", String(!puedeGuardarComposicion));
+        saveButton.title = puedeGuardarComposicion
+          ? "Guardar composición"
+          : "Guardado restringido";
+
+        if (saveButton.dataset.sending !== "true") {
+          saveButton.textContent = puedeGuardarComposicion
+            ? "Guardar composición"
+            : "Guardar composición";
+        }
+      }
+
+      if (!puedeGuardarComposicion && message) {
+        message.textContent =
+          "Guardado restringido";
+      }
+    });
 
     // Endpoint exclusivo de H00_TEST durante esta etapa de integración.
     const H00_TEST_URL = "https://script.google.com/macros/s/AKfycby4DlRg3ztDUpA6eIlZC7--xAJlvu2Tta_MGFbC35Pb87Ko0FHAAVPDjk_ohIg_rv5l/exec";
@@ -5398,6 +5426,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function guardarComposicion() {
       if (!saveButton || !dateInput) return;
+      // Defensa adicional en la interfaz: no ejecutar el flujo de guardado
+      // aunque se intente activar el botón desde la consola del navegador.
+      if (!puedeGuardarComposicion) {
+        message.textContent =
+          "Acceso denegado: únicamente alugoga puede guardar composiciones.";
+        return;
+      }
       if (!registros.length) {
         message.textContent = "Primero procesa una composición válida antes de guardarla.";
         return;
