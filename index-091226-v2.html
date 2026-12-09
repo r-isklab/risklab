@@ -242,6 +242,41 @@
             </div>
           </section>
 
+          <section class="visor-movimientos panel" aria-labelledby="visor-movimientos-title">
+            <div class="panel-head visor-movimientos-head">
+              <div>
+                <span class="panel-index">M01</span>
+                <h3 id="visor-movimientos-title">Movimientos relevantes</h3>
+                <p class="visor-movimientos-subtitle">Movimientos del último corte; se excluyen los registros SIN CAMBIO.</p>
+              </div>
+              <div class="visor-rotacion">
+                <span>Rotación de títulos</span>
+                <strong id="visor-rotacion-titulos">—</strong>
+                <small id="visor-rotacion-fecha">Último corte</small>
+              </div>
+            </div>
+            <div class="visor-movimientos-kpis">
+              <article class="visor-mov-kpi alta"><span>ALTAS</span><strong id="visor-mov-altas">—</strong></article>
+              <article class="visor-mov-kpi baja"><span>BAJAS</span><strong id="visor-mov-bajas">—</strong></article>
+              <article class="visor-mov-kpi incremento"><span>INCREMENTOS</span><strong id="visor-mov-incrementos">—</strong></article>
+              <article class="visor-mov-kpi disminucion"><span>DISMINUCIONES</span><strong id="visor-mov-disminuciones">—</strong></article>
+            </div>
+            <div class="visor-movimientos-table-wrap">
+              <div class="visor-movimientos-table-head">
+                <strong>Detalle de movimientos</strong>
+                <span id="visor-movimientos-count">Consultando…</span>
+              </div>
+              <table class="visor-movimientos-table">
+                <thead><tr><th>Mandato</th><th>Instrumento</th><th>Variación</th><th>Movimiento</th></tr></thead>
+                <tbody id="visor-movimientos-body"><tr><td colspan="4" class="visor-movimientos-empty">Consultando información del último corte…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="visor-movimientos-footer">
+              <span id="visor-movimientos-status" role="status">Fuente: H00 · último corte</span>
+              <button type="button" id="visor-go-posiciones" class="visor-link-button">Ver detalle completo en módulo 10</button>
+            </div>
+          </section>
+
           <div class="section-head compact">
             <div>
               <div class="section-kicker">PORTAFOLIOS</div>
@@ -410,7 +445,7 @@
       <label for="cartera-fecha">Fecha de cartera
         <input type="date" id="cartera-fecha" required>
       </label>
-      <button type="button" class="btn-primary cartera-save-locked" id="cartera-save" disabled aria-disabled="true" title="Guardado inhabilitado">Guardar composición</button>
+      <button type="button" class="btn-primary" id="cartera-save">Guardar composición</button>
     </div>
     <p class="capture-help">El guardado es manual. Se almacena la composición completa de la cartera para conteo de títulos e instrumentos.</p>
     <p id="cartera-message" class="capture-help" role="status" aria-live="polite">
