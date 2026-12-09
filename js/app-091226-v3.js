@@ -4583,6 +4583,8 @@ function initVintagesModule() {
 
 let posicionesData = [];
 let posicionesRotacionTitulos = null;
+let posicionesRotacionEstado = null;
+let visorOmitirOperativo = true;
 let posicionesMeta = {
   fechaAnterior: null,
   fechaVigente: null
@@ -4649,9 +4651,30 @@ function renderVisorMovimientos() {
     INCREMENTO: "visor-mov-incrementos",
     DISMINUCION: "visor-mov-disminuciones"
   };
-  const relevantes = posicionesData.filter(row =>
+  const ordenPortafolios = {
+    ALFA: 0,
+    CALCE: 1,
+    LIQUIDEZ: 2,
+    OPERATIVO: 3
+  };
+  const normalizarPortafolio = value => String(value ?? "")
+    .trim().toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const movimientosRelevantes = posicionesData.filter(row =>
     Object.prototype.hasOwnProperty.call(ids, posicionesNormalizarMovimiento(row.movimiento))
   );
+  const relevantes = movimientosRelevantes
+    .filter(row => !visorOmitirOperativo || normalizarPortafolio(row.portafolio) !== "OPERATIVO")
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const pa = ordenPortafolios[normalizarPortafolio(a.row.portafolio)] ?? 99;
+      const pb = ordenPortafolios[normalizarPortafolio(b.row.portafolio)] ?? 99;
+      return pa - pb || a.index - b.index;
+    })
+    .map(item => item.row);
+
   const conteos = { ALTA: 0, BAJA: 0, INCREMENTO: 0, DISMINUCION: 0 };
   relevantes.forEach(row => {
     const movimiento = posicionesNormalizarMovimiento(row.movimiento);
@@ -4662,19 +4685,53 @@ function renderVisorMovimientos() {
     if (node) node.textContent = posicionesNumero(conteos[movimiento]);
   });
 
+  const filtroButton = $("visor-omitir-reportos");
+  if (filtroButton) {
+    filtroButton.setAttribute("aria-pressed", String(visorOmitirOperativo));
+    filtroButton.dataset.active = String(visorOmitirOperativo);
+    filtroButton.title = visorOmitirOperativo
+      ? "Portafolio OPERATIVO oculto. Pulsa para incluirlo."
+      : "Portafolio OPERATIVO visible. Pulsa para omitirlo.";
+  }
+  const filtroEstado = $("visor-reportos-estado");
+  if (filtroEstado) filtroEstado.textContent = visorOmitirOperativo
+    ? "ORDENADO POR PORTAFOLIO"
+    : "ORDENADO POR MOVIMIENTOS";
+
   const rotacion = $("visor-rotacion-titulos");
-  if (rotacion) rotacion.textContent = posicionesRotacionTitulos || "—";
+  if (rotacion) {
+    const valor = posicionesRotacionTitulos;
+    rotacion.textContent = valor !== null && valor !== undefined && String(valor).trim() !== ""
+      ? String(valor)
+      : (posicionesRotacionEstado === "hoja_no_encontrada"
+          ? "HOJA NO ENCONTRADA"
+          : posicionesRotacionEstado === "celda_vacia"
+            ? "CELDA VACÍA"
+            : "PENDIENTE DE H00");
+  }
   const fecha = $("visor-rotacion-fecha");
   if (fecha) fecha.textContent = posicionesMeta.fechaVigente
     ? `Corte ${posicionesFecha(posicionesMeta.fechaVigente)}`
     : "Último corte";
 
   const count = $("visor-movimientos-count");
-  if (count) count.textContent = `${posicionesNumero(relevantes.length)} movimientos relevantes`;
+  if (count) {
+    const sufijo = visorOmitirOperativo ? " · POR PORTAFOLIO" : " · POR MOVIMIENTO";
+    count.textContent = `${posicionesNumero(relevantes.length)} movimientos relevantes${sufijo}`;
+  }
   const status = $("visor-movimientos-status");
-  if (status) status.textContent = posicionesLoaded
-    ? `H00 · ${posicionesFecha(posicionesMeta.fechaVigente)}`
-    : "Fuente: H00 · esperando respuesta";
+  if (status) {
+    const rotacionMsg = posicionesRotacionEstado === "ok"
+      ? "Rotación recibida de API:H00"
+      : posicionesRotacionEstado === "celda_vacia"
+        ? "H00 encontró C_R, pero C11 está vacía"
+        : posicionesRotacionEstado === "hoja_no_encontrada"
+          ? "H00 no encontró la hoja C_R (GID 767413499)"
+          : "Rotación no confirmada por H00";
+    status.textContent = posicionesLoaded
+      ? `H00 · ${posicionesFecha(posicionesMeta.fechaVigente)} · ${rotacionMsg}`
+      : "Fuente: H00 · esperando respuesta";
+  }
 
   const body = $("visor-movimientos-body");
   if (!body) return;
@@ -4683,7 +4740,7 @@ function renderVisorMovimientos() {
     return;
   }
   if (!relevantes.length) {
-    body.innerHTML = '<tr><td colspan="4" class="visor-movimientos-empty">No se identificaron ALTA, BAJA, INCREMENTO o DISMINUCIÓN en el último corte.</td></tr>';
+    body.innerHTML = '<tr><td colspan="4" class="visor-movimientos-empty">No se identificaron movimientos relevantes con los filtros actuales.</td></tr>';
     return;
   }
 
@@ -4704,7 +4761,7 @@ function renderVisorMovimientos() {
   }).join("");
   if (relevantes.length > visibles.length) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td colspan="4" class="visor-movimientos-more">Mostrando ${visibles.length} de ${relevantes.length}; el módulo 10 conserva el detalle completo.</td>`;
+    tr.innerHTML = `<td colspan="4" class="visor-movimientos-more">Mostrando ${visibles.length} de ${relevantes.length}; esta tabla no muestra movimientos en reportos, variación y posiciones disponibles a la fecha de consulta.</td>`;
     body.appendChild(tr);
   }
 }
@@ -4810,7 +4867,8 @@ async function cargarPosiciones(forzar = false) {
       fechaAnterior: data.fecha_anterior || null,
       fechaVigente: data.fecha_vigente || null
     };
-    posicionesRotacionTitulos = data.rotacion_titulos || null;
+    posicionesRotacionTitulos = data.rotacion_titulos ?? null;
+    posicionesRotacionEstado = data.rotacion_titulos_estado || (posicionesRotacionTitulos ? "ok" : "sin_dato");
 
     posicionesLoaded = true;
 
@@ -5135,6 +5193,10 @@ function initPosicionesModule() {
   bindClick("visor-go-posiciones", () => {
     const navItem = document.querySelector('.nav-item[data-view="posiciones"]');
     if (navItem) navItem.click();
+  });
+  bindClick("visor-omitir-reportos", () => {
+    visorOmitirOperativo = !visorOmitirOperativo;
+    renderVisorMovimientos();
   });
   bindClick("posiciones-history-refresh", () => cargarHistoricoPosiciones(true));
   bindClick("posiciones-tab-actual", () => cambiarVistaPosiciones("actual"));
