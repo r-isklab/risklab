@@ -5677,10 +5677,10 @@ async function loadLatest() {
       );
       botonGuardarCartera.textContent = puedeGuardarComposicion
         ? "Guardar composición"
-        : "🔒 Guardar composición";
+        : "Guardar composición";
       botonGuardarCartera.title = puedeGuardarComposicion
         ? "Guardar composición"
-        : "Solo alugoga puede guardar composiciones";
+        : "Guardo inhabilitado";
     }
 
     const permisos = {
@@ -5807,10 +5807,10 @@ document.addEventListener("DOMContentLoaded", () => {
       saveButton.classList.toggle("cartera-save-locked", !autorizado);
       saveButton.textContent = autorizado
         ? (saveButton.dataset.sending === "true" ? "Enviando…" : "Guardar composición")
-        : "🔒 Guardar composición";
+        : "Guardar composición";
       saveButton.title = autorizado
         ? "Guardar composición"
-        : "Solo alugoga puede guardar composiciones";
+        : "Guardado inhabilitado";
     }
 
     if (window.RISKLAB_CAN_SAVE_COMPOSITION !== true) {
@@ -5823,7 +5823,7 @@ document.addEventListener("DOMContentLoaded", () => {
     async function guardarComposicion() {
       if (!saveButton || !dateInput) return;
       if (window.RISKLAB_CAN_SAVE_COMPOSITION !== true) {
-        message.textContent = "Acceso denegado: únicamente alugoga puede guardar composiciones.";
+        message.textContent = "Acceso denegado: guardado inhabilitado";
         actualizarEstadoBotonGuardar();
         return;
       }
