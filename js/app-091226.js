@@ -4582,6 +4582,7 @@ function initVintagesModule() {
 // ============================================================
 
 let posicionesData = [];
+let posicionesRotacionTitulos = null;
 let posicionesMeta = {
   fechaAnterior: null,
   fechaVigente: null
@@ -4639,6 +4640,73 @@ function posicionesMovimientoClase(value) {
   if (movimiento === "INCREMENTO") return "incremento";
   if (movimiento === "DISMINUCION") return "disminucion";
   return "sin-cambio";
+}
+
+function renderVisorMovimientos() {
+  const ids = {
+    ALTA: "visor-mov-altas",
+    BAJA: "visor-mov-bajas",
+    INCREMENTO: "visor-mov-incrementos",
+    DISMINUCION: "visor-mov-disminuciones"
+  };
+  const relevantes = posicionesData.filter(row =>
+    Object.prototype.hasOwnProperty.call(ids, posicionesNormalizarMovimiento(row.movimiento))
+  );
+  const conteos = { ALTA: 0, BAJA: 0, INCREMENTO: 0, DISMINUCION: 0 };
+  relevantes.forEach(row => {
+    const movimiento = posicionesNormalizarMovimiento(row.movimiento);
+    conteos[movimiento] += 1;
+  });
+  Object.entries(ids).forEach(([movimiento, id]) => {
+    const node = $(id);
+    if (node) node.textContent = posicionesNumero(conteos[movimiento]);
+  });
+
+  const rotacion = $("visor-rotacion-titulos");
+  if (rotacion) rotacion.textContent = posicionesRotacionTitulos || "—";
+  const fecha = $("visor-rotacion-fecha");
+  if (fecha) fecha.textContent = posicionesMeta.fechaVigente
+    ? `Corte ${posicionesFecha(posicionesMeta.fechaVigente)}`
+    : "Último corte";
+
+  const count = $("visor-movimientos-count");
+  if (count) count.textContent = `${posicionesNumero(relevantes.length)} movimientos relevantes`;
+  const status = $("visor-movimientos-status");
+  if (status) status.textContent = posicionesLoaded
+    ? `H00 · ${posicionesFecha(posicionesMeta.fechaVigente)}`
+    : "Fuente: H00 · esperando respuesta";
+
+  const body = $("visor-movimientos-body");
+  if (!body) return;
+  if (!posicionesLoaded) {
+    body.innerHTML = '<tr><td colspan="4" class="visor-movimientos-empty">Información pendiente de consulta.</td></tr>';
+    return;
+  }
+  if (!relevantes.length) {
+    body.innerHTML = '<tr><td colspan="4" class="visor-movimientos-empty">No se identificaron ALTA, BAJA, INCREMENTO o DISMINUCIÓN en el último corte.</td></tr>';
+    return;
+  }
+
+  const visibles = relevantes.slice(0, 8);
+  body.innerHTML = visibles.map(row => {
+    const movimiento = String(row.movimiento || "");
+    const clase = posicionesMovimientoClase(movimiento);
+    const variacion = Number(row.variacion);
+    const variacionClass = Number.isFinite(variacion)
+      ? (variacion > 0 ? "posiciones-positive" : variacion < 0 ? "posiciones-negative" : "")
+      : "";
+    return `<tr>
+      <td>${posicionesEscape(row.mandato || "—")}</td>
+      <td class="visor-mov-instrument">${posicionesEscape(row.instrumento || "—")}</td>
+      <td class="numeric ${variacionClass}">${posicionesNumero(row.variacion)}</td>
+      <td><span class="posiciones-movement ${clase}">${posicionesEscape(movimiento)}</span></td>
+    </tr>`;
+  }).join("");
+  if (relevantes.length > visibles.length) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td colspan="4" class="visor-movimientos-more">Mostrando ${visibles.length} de ${relevantes.length}; el módulo 10 conserva el detalle completo.</td>`;
+    body.appendChild(tr);
+  }
 }
 
 function consultarPosicionesJSONP(action = "latest", filtros = {}, timeoutMs = 20000) {
@@ -4742,11 +4810,13 @@ async function cargarPosiciones(forzar = false) {
       fechaAnterior: data.fecha_anterior || null,
       fechaVigente: data.fecha_vigente || null
     };
+    posicionesRotacionTitulos = data.rotacion_titulos || null;
 
     posicionesLoaded = true;
 
     poblarFiltrosPosiciones();
     renderPosiciones();
+    renderVisorMovimientos();
 
     if (status) status.textContent = "API CONECTADA";
 
@@ -4755,6 +4825,10 @@ async function cargarPosiciones(forzar = false) {
     console.error("RISKLAB P10: error al consultar posiciones", error);
 
     if (status) status.textContent = "ERROR DE CONEXIÓN";
+    const visorStatus = $("visor-movimientos-status");
+    if (visorStatus) visorStatus.textContent = "H00 · error de conexión";
+    const visorBody = $("visor-movimientos-body");
+    if (visorBody) visorBody.innerHTML = '<tr><td colspan="4" class="visor-movimientos-empty">No fue posible consultar los movimientos.</td></tr>';
 
     if (body) {
       body.innerHTML = `
@@ -5058,6 +5132,10 @@ function initPosicionesModule() {
   };
 
   bindClick("posiciones-refresh", () => cargarPosiciones(true));
+  bindClick("visor-go-posiciones", () => {
+    const navItem = document.querySelector('.nav-item[data-view="posiciones"]');
+    if (navItem) navItem.click();
+  });
   bindClick("posiciones-history-refresh", () => cargarHistoricoPosiciones(true));
   bindClick("posiciones-tab-actual", () => cambiarVistaPosiciones("actual"));
   bindClick("posiciones-tab-historico", () => cambiarVistaPosiciones("historico"));
@@ -5291,6 +5369,8 @@ async function init() {
   initHistoricalModule();
   initMandatariosCardToggle();
   initMandatarioHistoryToggle();
+  initPosicionesModule();
+  cargarPosiciones(); // Carga en segundo plano: no bloquea el arranque del VISOR.
   await loadTasasIndice();
   renderTasasUltimoCorte();
   initTasasCorteActual();
@@ -5515,30 +5595,6 @@ async function loadLatest() {
     const username = detalle.username || "Usuario";
     const role = detalle.role || "Perfil de acceso";
 
-    // Módulo 07: solo alugoga puede habilitar el guardado desde la interfaz.
-    const puedeGuardarComposicion =
-      String(username).trim().toLowerCase() === "alugoga";
-    window.RISKLAB_CAN_SAVE_COMPOSITION = puedeGuardarComposicion;
-
-    const botonGuardarCartera = document.getElementById("cartera-save");
-    if (botonGuardarCartera) {
-      botonGuardarCartera.disabled = !puedeGuardarComposicion;
-      botonGuardarCartera.setAttribute(
-        "aria-disabled",
-        String(!puedeGuardarComposicion)
-      );
-      botonGuardarCartera.classList.toggle(
-        "cartera-save-locked",
-        !puedeGuardarComposicion
-      );
-      botonGuardarCartera.textContent = puedeGuardarComposicion
-        ? "Guardar composición"
-        : "Guardar composición";
-      botonGuardarCartera.title = puedeGuardarComposicion
-        ? "Guardar composición"
-        : "Guardado inhabilitado";
-    }
-
     const permisos = {
       laboratorio: detalle.permissions?.laboratorio === true,
       captura: detalle.permissions?.captura === true
@@ -5655,12 +5711,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function guardarComposicion() {
       if (!saveButton || !dateInput) return;
-      if (window.RISKLAB_CAN_SAVE_COMPOSITION !== true) {
-        message.textContent =
-          "Acceso denegado: únicamente alugoga puede guardar composiciones.";
-        saveButton.disabled = true;
-        return;
-      }
       if (!registros.length) {
         message.textContent = "Primero procesa una composición válida antes de guardarla.";
         return;
@@ -5708,17 +5758,8 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (error) {
         message.textContent = `No se pudo completar el envío desde el navegador: ${error.message || error}. Posible ruptura de conexión.`;
       } finally {
-        const autorizado =
-          window.RISKLAB_CAN_SAVE_COMPOSITION === true;
-        saveButton.disabled = !autorizado;
-        saveButton.setAttribute("aria-disabled", String(!autorizado));
-        saveButton.classList.toggle("cartera-save-locked", !autorizado);
-        saveButton.textContent = autorizado
-          ? "Guardar composición"
-          : "🔒 Guardar composición";
-        saveButton.title = autorizado
-          ? "Guardar composición"
-          : "Solo alugoga puede guardar composiciones";
+        saveButton.disabled = false;
+        saveButton.textContent = "Almacenar";
         saveButton.dataset.sending = "false";
       }
     }
