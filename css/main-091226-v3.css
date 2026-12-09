@@ -2702,6 +2702,12 @@ body.login-locked .app-shell {
 /* VISOR · movimientos relevantes y rotación de títulos */
 .visor-movimientos{margin:12px 0 24px;padding:18px 20px;}
 .visor-movimientos-head{align-items:flex-start;gap:18px;margin-bottom:16px;}
+.visor-head-actions{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;}
+.visor-reportos-control{display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+.visor-omit-button{border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--surface-2,rgba(127,127,127,.06));color:var(--text);font:600 9px "IBM Plex Mono",monospace;letter-spacing:.05em;cursor:pointer;transition:background .15s,border-color .15s;}
+.visor-omit-button[data-active="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);}
+.visor-omit-button:hover{border-color:var(--accent);}
+.visor-reportos-control small{font-size:8px;color:var(--muted);text-align:right;}
 .visor-movimientos-subtitle{margin:6px 0 0;color:var(--muted);font-size:11px;}
 .visor-rotacion{min-width:170px;padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2,rgba(127,127,127,.06));display:flex;flex-direction:column;gap:4px;}
 .visor-rotacion span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;}
@@ -2727,4 +2733,4 @@ body.login-locked .app-shell {
 .visor-movimientos-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;}
 .visor-link-button{border:0;background:transparent;color:var(--accent);font:600 10px Arial,sans-serif;cursor:pointer;padding:4px 0;}
 .visor-link-button:hover{text-decoration:underline;}
-@media(max-width:700px){.visor-movimientos-head{flex-direction:column;}.visor-rotacion{width:100%;}.visor-movimientos-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.visor-movimientos-footer{align-items:flex-start;flex-direction:column;}}
+@media(max-width:700px){.visor-movimientos-head{flex-direction:column;}.visor-head-actions{width:100%;}.visor-reportos-control{align-items:flex-start;}.visor-rotacion{width:100%;}.visor-movimientos-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.visor-movimientos-footer{align-items:flex-start;flex-direction:column;}}
