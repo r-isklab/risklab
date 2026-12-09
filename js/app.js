@@ -5657,7 +5657,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!saveButton || !dateInput) return;
       if (window.RISKLAB_CAN_SAVE_COMPOSITION !== true) {
         message.textContent =
-          "Acceso denegado: únicamente alugoga puede guardar composiciones.";
+          "Guardado inhabilitado.";
         saveButton.disabled = true;
         return;
       }
