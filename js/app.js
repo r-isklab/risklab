@@ -4695,8 +4695,8 @@ function renderVisorMovimientos() {
   }
   const filtroEstado = $("visor-reportos-estado");
   if (filtroEstado) filtroEstado.textContent = visorOmitirOperativo
-    ? "OPERATIVO OMITIDO"
-    : "OPERATIVO INCLUIDO AL FINAL";
+    ? "ORDENADO POR PORTAFOLIO"
+    : "ORDENADO POR MOVIMIENTOS";
 
   const rotacion = $("visor-rotacion-titulos");
   if (rotacion) {
@@ -4716,13 +4716,13 @@ function renderVisorMovimientos() {
 
   const count = $("visor-movimientos-count");
   if (count) {
-    const sufijo = visorOmitirOperativo ? " · OPERATIVO omitido" : " · OPERATIVO al final";
+    const sufijo = visorOmitirOperativo ? " · POR PORTAFOLIO" : " · POR MOVIMIENTO";
     count.textContent = `${posicionesNumero(relevantes.length)} movimientos relevantes${sufijo}`;
   }
   const status = $("visor-movimientos-status");
   if (status) {
     const rotacionMsg = posicionesRotacionEstado === "ok"
-      ? "Rotación recibida de C_R!C11"
+      ? "Rotación recibida de API:H00"
       : posicionesRotacionEstado === "celda_vacia"
         ? "H00 encontró C_R, pero C11 está vacía"
         : posicionesRotacionEstado === "hoja_no_encontrada"
