@@ -5657,6 +5657,32 @@ async function loadLatest() {
     const username = detalle.username || "Usuario";
     const role = detalle.role || "Perfil de acceso";
 
+    // Módulo 07: el guardado desde la interfaz queda reservado a alugoga.
+    // Esta validación mejora el control visual, pero no sustituye la
+    // autorización obligatoria en el servidor H00_TEST.
+    const puedeGuardarComposicion =
+      String(username).trim().toLowerCase() === "alugoga";
+    window.RISKLAB_CAN_SAVE_COMPOSITION = puedeGuardarComposicion;
+
+    const botonGuardarCartera = document.getElementById("cartera-save");
+    if (botonGuardarCartera) {
+      botonGuardarCartera.disabled = !puedeGuardarComposicion;
+      botonGuardarCartera.setAttribute(
+        "aria-disabled",
+        String(!puedeGuardarComposicion)
+      );
+      botonGuardarCartera.classList.toggle(
+        "cartera-save-locked",
+        !puedeGuardarComposicion
+      );
+      botonGuardarCartera.textContent = puedeGuardarComposicion
+        ? "Guardar composición"
+        : "🔒 Guardar composición";
+      botonGuardarCartera.title = puedeGuardarComposicion
+        ? "Guardar composición"
+        : "Solo alugoga puede guardar composiciones";
+    }
+
     const permisos = {
       laboratorio: detalle.permissions?.laboratorio === true,
       captura: detalle.permissions?.captura === true
@@ -5771,8 +5797,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (dateInput && !dateInput.value) dateInput.value = fechaLocalISO();
 
+    // Bloqueo por defecto: se habilita únicamente tras el evento de acceso
+    // autenticado cuyo username normalizado sea exactamente "alugoga".
+    function actualizarEstadoBotonGuardar() {
+      const autorizado = window.RISKLAB_CAN_SAVE_COMPOSITION === true;
+      if (!saveButton) return;
+      saveButton.disabled = !autorizado || saveButton.dataset.sending === "true";
+      saveButton.setAttribute("aria-disabled", String(!autorizado));
+      saveButton.classList.toggle("cartera-save-locked", !autorizado);
+      saveButton.textContent = autorizado
+        ? (saveButton.dataset.sending === "true" ? "Enviando…" : "Guardar composición")
+        : "🔒 Guardar composición";
+      saveButton.title = autorizado
+        ? "Guardar composición"
+        : "Solo alugoga puede guardar composiciones";
+    }
+
+    if (window.RISKLAB_CAN_SAVE_COMPOSITION !== true) {
+      window.RISKLAB_CAN_SAVE_COMPOSITION = false;
+    }
+    actualizarEstadoBotonGuardar();
+
+    window.addEventListener("risklab:authenticated", actualizarEstadoBotonGuardar);
+
     async function guardarComposicion() {
       if (!saveButton || !dateInput) return;
+      if (window.RISKLAB_CAN_SAVE_COMPOSITION !== true) {
+        message.textContent = "Acceso denegado: únicamente alugoga puede guardar composiciones.";
+        actualizarEstadoBotonGuardar();
+        return;
+      }
       if (!registros.length) {
         message.textContent = "Primero procesa una composición válida antes de guardarla.";
         return;
@@ -5820,9 +5874,8 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (error) {
         message.textContent = `No se pudo completar el envío desde el navegador: ${error.message || error}. Posible ruptura de conexión.`;
       } finally {
-        saveButton.disabled = false;
-        saveButton.textContent = "Almacenar";
         saveButton.dataset.sending = "false";
+        actualizarEstadoBotonGuardar();
       }
     }
 
