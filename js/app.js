@@ -4761,7 +4761,7 @@ function renderVisorMovimientos() {
   }).join("");
   if (relevantes.length > visibles.length) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td colspan="4" class="visor-movimientos-more">Mostrando ${visibles.length} de ${relevantes.length}; orden: ALFA → CALCE → LIQUIDEZ → OPERATIVO. El módulo 10 conserva el detalle completo.</td>`;
+    tr.innerHTML = `<td colspan="4" class="visor-movimientos-more">Mostrando ${visibles.length} de ${relevantes.length}; esta tabla no muestra movimientos en reportos, variación y posiciones disponibles a la fecha de consulta.</td>`;
     body.appendChild(tr);
   }
 }
