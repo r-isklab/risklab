@@ -410,7 +410,7 @@
       <label for="cartera-fecha">Fecha de cartera
         <input type="date" id="cartera-fecha" required>
       </label>
-      <button type="button" class="btn-primary cartera-save-locked" id="cartera-save" disabled aria-disabled="true" title="No es posible guardar.">Guardar composición</button>
+      <button type="button" class="btn-primary cartera-save-locked" id="cartera-save" disabled aria-disabled="true" title="Guardado inhabilitado">Guardar composición</button>
     </div>
     <p class="capture-help">El guardado es manual. Se almacena la composición completa de la cartera para conteo de títulos e instrumentos.</p>
     <p id="cartera-message" class="capture-help" role="status" aria-live="polite">
@@ -885,6 +885,18 @@
     <div class="source-badge">Fuente: API-H00</div>
   </div>
 
+  <div class="posiciones-tabs" role="tablist" aria-label="Consultas de posiciones">
+    <button type="button" class="posiciones-tab active" id="posiciones-tab-actual"
+      role="tab" aria-selected="true" aria-controls="posiciones-panel-actual">
+      <span class="tab-index">01</span> Posición actual
+    </button>
+    <button type="button" class="posiciones-tab" id="posiciones-tab-historico"
+      role="tab" aria-selected="false" aria-controls="posiciones-panel-historico">
+      <span class="tab-index">02</span> Histórico de movimientos
+    </button>
+  </div>
+
+  <div id="posiciones-panel-actual" class="posiciones-tab-panel" role="tabpanel" aria-labelledby="posiciones-tab-actual">
   <section class="panel posiciones-toolbar">
     <div class="posiciones-cut">
       <div>
@@ -994,6 +1006,73 @@
     Información correspondiente al último día cargado en composición de la cartera, consulta histórica de los últimos diez días del vector dinámico F00.
     Los resultados reflejan la información procesada por H00.
   </p>
+  </div>
+
+  <div id="posiciones-panel-historico" class="posiciones-tab-panel" role="tabpanel"
+    aria-labelledby="posiciones-tab-historico" hidden>
+
+    <section class="panel posiciones-toolbar">
+      <div>
+        <span class="posiciones-label">FUENTE HISTÓRICA</span>
+        <strong>HIS · Registro acumulado de cortes</strong>
+        <div class="posiciones-history-meta" id="posiciones-history-meta">La consulta se ejecuta al abrir esta vista.</div>
+      </div>
+      <div class="posiciones-toolbar-actions">
+        <span id="posiciones-history-status" class="posiciones-status">Sin consultar</span>
+        <button type="button" id="posiciones-history-refresh" class="btn-primary">Actualizar histórico</button>
+      </div>
+    </section>
+
+    <div class="posiciones-kpi-grid">
+      <article class="kpi-card"><span>Movimientos registrados</span><strong id="posiciones-history-kpi-total">—</strong><small>Registros históricos filtrados</small></article>
+      <article class="kpi-card"><span>Instrumentos</span><strong id="posiciones-history-kpi-instrumentos">—</strong><small>Instrumentos distintos</small></article>
+      <article class="kpi-card"><span>Altas</span><strong id="posiciones-history-kpi-altas">—</strong><small>Nuevas posiciones</small></article>
+      <article class="kpi-card"><span>Bajas</span><strong id="posiciones-history-kpi-bajas">—</strong><small>Posiciones retiradas</small></article>
+    </div>
+
+    <section class="panel posiciones-filters">
+      <div class="posiciones-filter-heading">
+        <div><span class="panel-index">P10-H</span><h3>Filtros históricos</h3></div>
+        <span id="posiciones-history-count" class="unit-label">0 registros</span>
+      </div>
+      <div class="posiciones-filter-grid posiciones-history-filter-grid">
+        <label for="posiciones-history-desde">Desde<input id="posiciones-history-desde" type="date"></label>
+        <label for="posiciones-history-hasta">Hasta<input id="posiciones-history-hasta" type="date"></label>
+        <label for="posiciones-history-mandato">Mandato<select id="posiciones-history-mandato"><option value="">Todos los mandatos</option></select></label>
+        <label for="posiciones-history-portafolio">Portafolio<select id="posiciones-history-portafolio"><option value="">Todos los portafolios</option></select></label>
+        <label for="posiciones-history-search">Instrumento<input id="posiciones-history-search" type="search" placeholder="Buscar instrumento…"></label>
+        <label for="posiciones-history-movimiento">Movimiento
+          <select id="posiciones-history-movimiento">
+            <option value="">Todos los movimientos</option><option value="ALTA">Alta</option><option value="BAJA">Baja</option>
+            <option value="INCREMENTO">Incremento</option><option value="DISMINUCION">Disminución</option><option value="SIN CAMBIO">Sin cambio</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel posiciones-table-panel">
+      <div class="posiciones-table-heading">
+        <div><h3>Bitácora de movimientos</h3><p>Histórico de comparaciones almacenadas en HIS, ordenado del corte más reciente al más antiguo.</p></div>
+        <span class="unit-label">TÍTULOS · UNIDADES</span>
+      </div>
+      <div class="posiciones-table-wrap">
+        <table class="posiciones-table posiciones-history-table">
+          <thead><tr>
+            <th>Fecha anterior</th><th>Fecha vigente</th><th>Mandato</th><th>Portafolio</th><th>Instrumento</th>
+            <th class="numeric">Títulos anteriores</th><th class="numeric">Títulos vigentes</th><th class="numeric">Variación</th>
+            <th class="numeric">Variación %</th><th>Movimiento</th>
+          </tr></thead>
+          <tbody id="posiciones-history-table-body"><tr><td colspan="10" class="posiciones-empty">Abre la consulta histórica para cargar los registros.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="posiciones-history-pagination">
+        <span id="posiciones-history-page-info">—</span>
+        <div><button type="button" class="button" id="posiciones-history-prev" disabled>Anterior</button>
+        <button type="button" class="button" id="posiciones-history-next" disabled>Siguiente</button></div>
+      </div>
+    </section>
+    <p class="posiciones-footnote">La consulta recupera los registros disponibles en HIS. Los filtros se aplican localmente sobre la respuesta histórica y no modifican la fuente.</p>
+  </div>
 
 </div>
 
