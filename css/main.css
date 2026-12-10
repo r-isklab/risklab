@@ -2767,6 +2767,93 @@ body.login-locked .app-shell {
 .visor-link-button:hover{text-decoration:underline;}
 @media(max-width:700px){.visor-movimientos-head{flex-direction:column;}.visor-head-actions{width:100%;}.visor-reportos-control{align-items:flex-start;}.visor-rotacion{width:100%;}.visor-movimientos-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.visor-movimientos-footer{align-items:flex-start;flex-direction:column;}}
 
+/* =========================================================
+   MÓDULO 10 · ACTUALIZAR HISTÓRICO
+   Homologado con Actualizar datos
+   ========================================================= */
+
+#posiciones-history-refresh.btn-primary{
+  min-height:38px;
+  padding:9px 14px;
+  border:1px solid #39795b;
+  border-radius:7px;
+  background:#245640;
+  color:#ffffff;
+  font-weight:700;
+  letter-spacing:.02em;
+  cursor:pointer;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);
+  transition:background .15s ease,
+             border-color .15s ease,
+             transform .15s ease;
+}
+
+#posiciones-history-refresh.btn-primary:hover:not(:disabled){
+  background:#2d6b4e;
+  border-color:#4b9a70;
+  transform:translateY(-1px);
+}
+
+#posiciones-history-refresh.btn-primary:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+
+#posiciones-history-refresh.btn-primary:disabled{
+  background:#1b392c;
+  border-color:#315c45;
+  color:#d2e4d9;
+  opacity:.72;
+  cursor:wait;
+  transform:none;
+}
+
+/* =========================================================
+   MÓDULO 10 · PAGINACIÓN DEL HISTÓRICO
+   Homologada con posiciones-tab
+   ========================================================= */
+
+.posiciones-history-pagination button.button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+
+  min-height:36px;
+  padding:0 14px;
+
+  color:var(--muted);
+  background:transparent;
+  border:1px solid var(--border);
+  border-radius:5px;
+
+  cursor:pointer;
+  font:600 11px Inter,system-ui,sans-serif;
+
+  transition:
+    background .15s ease,
+    color .15s ease,
+    border-color .15s ease;
+}
+
+.posiciones-history-pagination button.button:hover:not(:disabled){
+  color:var(--text);
+  background:var(--panel-2);
+  border-color:var(--accent);
+}
+
+.posiciones-history-pagination button.button:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+
+.posiciones-history-pagination button.button:disabled{
+  color:var(--dim);
+  background:transparent;
+  border-color:var(--border);
+  opacity:.4;
+  cursor:not-allowed;
+}
 
 /* RiskLab · Módulo 07 · guardado reservado a alugoga */
 #cartera-save.cartera-save-locked,
